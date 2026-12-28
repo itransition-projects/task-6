@@ -4,10 +4,12 @@ using Task6.Domain.Entities;
 using DomainColorCorrection = Task6.Domain.ValueObjects.ColorCorrection;
 using DomainTitleAnimation = Task6.Domain.Enums.TitleAnimation;
 using DomainTrailerClipSpec = Task6.Domain.ValueObjects.TrailerClipSpec;
+using DomainTrailerLayoutStyle = Task6.Domain.Enums.TrailerLayoutStyle;
 using DomainTransitionType = Task6.Domain.Enums.TransitionType;
 using ProtoColorCorrection = Task6.Contracts.Media.V1.ColorCorrection;
 using ProtoTitleAnimation = Task6.Contracts.Media.V1.TitleAnimation;
 using ProtoTrailerClipSpec = Task6.Contracts.Media.V1.TrailerClipSpec;
+using ProtoTrailerLayoutStyle = Task6.Contracts.Media.V1.TrailerLayoutStyle;
 using ProtoTransitionType = Task6.Contracts.Media.V1.TransitionType;
 
 namespace Task6.Infrastructure.Media;
@@ -32,14 +34,17 @@ internal static class MediaProtoMapper
 
         var metadata = new MovieMetadata
         {
-            CacheKey = $"v5:c{catalogVersion}:d{durationKey}:{locale}:{seed}:{movie.Index}{cacheSuffix}",
+            CacheKey = $"v8:c{catalogVersion}:d{durationKey}:l{(int)trailer.LayoutStyle}:{locale}:{seed}:{movie.Index}{cacheSuffix}",
             Locale = locale,
             Seed = seed.ToString(),
             Index = movie.Index,
             Title = title,
             Year = year,
             Tagline = trailer.Tagline,
-            FeaturedActor = trailer.FeaturedActor
+            FeaturedActor = trailer.FeaturedActor,
+            DirectorCredit = movie.DirectorCredit,
+            AgeRating = movie.AgeRating,
+            Badge = movie.Badge ?? string.Empty
         };
         metadata.Genres.AddRange(movie.Genres.Select(g => g.Name));
         return metadata;
@@ -81,5 +86,13 @@ internal static class MediaProtoMapper
         DomainTransitionType.WipeRight => ProtoTransitionType.WipeRight,
         DomainTransitionType.CircleOpen => ProtoTransitionType.CircleOpen,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Unsupported transition type.")
+    };
+
+    public static ProtoTrailerLayoutStyle MapLayoutStyle(DomainTrailerLayoutStyle value) => value switch
+    {
+        DomainTrailerLayoutStyle.CardsOnly => ProtoTrailerLayoutStyle.CardsOnly,
+        DomainTrailerLayoutStyle.VideoOverlays => ProtoTrailerLayoutStyle.VideoOverlays,
+        DomainTrailerLayoutStyle.Hybrid => ProtoTrailerLayoutStyle.Hybrid,
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Unsupported trailer layout style.")
     };
 }

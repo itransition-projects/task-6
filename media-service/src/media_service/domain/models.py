@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from media_service.domain.enums import TitleAnimation, TransitionType
+from media_service.domain.enums import TitleAnimation, TrailerLayoutStyle, TransitionType
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +63,9 @@ class MovieMetadata:
     genres: tuple[str, ...]
     tagline: str
     featured_actor: str
+    director_credit: str = ""
+    age_rating: str = ""
+    badge: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +83,7 @@ class RenderTrailerCommand:
     audio_track_id: str | None
     audio_track_key: str | None
     clips: tuple[TrailerClipSpec, ...]
+    layout_style: TrailerLayoutStyle = TrailerLayoutStyle.HYBRID
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,4 +13,10 @@ public sealed record Movie(
     IReadOnlyList<Review> Reviews,
     TrailerSpec Trailer,
     ContentKind Kind,
-    IReadOnlyList<Season> Seasons);
+    IReadOnlyList<Season> Seasons,
+    int RuntimeMinutes,
+    string AgeRating,
+    string? Badge,
+    string Director,
+    string DirectorCredit,
+    string Synopsis);

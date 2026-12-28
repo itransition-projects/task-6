@@ -85,6 +85,7 @@ public sealed class GrpcMediaServiceClient(
             DurationSeconds = trailer.DurationSeconds,
             TitleAnimation = MediaProtoMapper.MapAnimation(trailer.TitleAnimation),
             TransitionType = MediaProtoMapper.MapTransition(trailer.TransitionType),
+            LayoutStyle = MediaProtoMapper.MapLayoutStyle(trailer.LayoutStyle),
             AudioTrackId = trailer.AudioTrackId ?? string.Empty,
             AudioTrackKey = await ResolveAudioKeyAsync(trailer.AudioTrackId, cancellationToken)
         };

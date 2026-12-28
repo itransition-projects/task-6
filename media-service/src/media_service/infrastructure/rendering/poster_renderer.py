@@ -18,9 +18,11 @@ from media_service.infrastructure.rendering.typography import (
 )
 
 
-def format_subtitle(year: int, genres: tuple[str, ...]) -> str:
+def format_subtitle(year: int, genres: tuple[str, ...], age_rating: str = "") -> str:
     parts = [str(year)]
     parts.extend(g.upper() for g in genres[:2] if g.strip())
+    if age_rating.strip():
+        parts.append(age_rating.strip().upper())
     return " • ".join(parts)
 
 
@@ -52,7 +54,7 @@ class PosterRenderer:
 
         overlay = render_poster_overlay(
             command.movie.title,
-            subtitle=format_subtitle(command.movie.year, command.movie.genres),
+            subtitle=format_subtitle(command.movie.year, command.movie.genres, command.movie.age_rating),
             genres=command.movie.genres,
             width=self._width,
             height=self._height,

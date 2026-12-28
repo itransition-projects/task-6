@@ -9,4 +9,5 @@ public sealed record TrailerSpec(
     string FeaturedActor,
     TransitionType TransitionType,
     string? AudioTrackId,
-    IReadOnlyList<TrailerClipSpec> Clips);
+    IReadOnlyList<TrailerClipSpec> Clips,
+    TrailerLayoutStyle LayoutStyle = TrailerLayoutStyle.Hybrid);

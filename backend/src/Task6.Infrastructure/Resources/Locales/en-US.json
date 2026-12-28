@@ -56,5 +56,37 @@
     "BEYOND THE EDGE"
   ],
   "seasonLabelFormat": "Season {number}",
-  "seasonPosterTitleFormat": "{title} — Season {number}"
+  "seasonPosterTitleFormat": "{title} — Season {number}",
+  "ageRatings": [
+    "G",
+    "PG",
+    "PG-13",
+    "R",
+    "16+",
+    "18+"
+  ],
+  "badges": [
+    "Top 10",
+    "Critics' Choice",
+    "Award Winner",
+    "New Release",
+    "Staff Pick",
+    "Cult Classic"
+  ],
+  "directorCredits": [
+    "FROM THE DIRECTOR OF «{prevMovie}»",
+    "DIRECTED BY ACADEMY AWARD WINNER {director}",
+    "A FILM BY {director}",
+    "FROM THE VISIONARY DIRECTOR {director}",
+    "FROM THE CREATOR OF «{prevMovie}»",
+    "DIRECTED BY {director}"
+  ],
+  "synopses": [
+    "When a buried secret threatens everything they built, {actor} must confront a relentless past in this {year} {genre} directed by {director}.",
+    "Set against an unforgiving backdrop, {title} follows {actor} on a high-stakes journey where every alliance comes at a price. Directed by {director}.",
+    "After years apart, unexpected events pull {actor} back into a world of intrigue and betrayal. {director} crafts a sharp {genre} story about loyalty and survival.",
+    "In {year}, one reckless decision changes the fate of an entire city. Starring {actor} and helmed by {director}, {title} blends tension with unforgettable character drama.",
+    "Caught between ambition and conscience, {actor} faces an impossible choice before time runs out. A gripping {genre} feature from director {director}.",
+    "Nothing stays hidden forever. In {title}, {director} brings {actor} into a fast-moving {genre} odyssey packed with twists, heart, and high stakes."
+  ]
 }

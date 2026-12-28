@@ -21,6 +21,9 @@ public sealed class BogusMovieGenerator(
     private static readonly TransitionType[] TransitionTypes =
         Enum.GetValues<TransitionType>();
 
+    private static readonly TrailerLayoutStyle[] TrailerLayoutStyles =
+        Enum.GetValues<TrailerLayoutStyle>();
+
     public async Task<IReadOnlyList<Movie>> GenerateBatchAsync(
         MovieGenerationQuery query,
         CancellationToken cancellationToken = default)
@@ -118,7 +121,73 @@ public sealed class BogusMovieGenerator(
             audioPool,
             cancellationToken);
 
-        return new Movie(movieIndex, title, actors, year, genres, likes, reviews, trailer, kind, seasons);
+        var (runtimeMinutes, ageRating, badge, director, directorCredit, synopsis) =
+            GenerateMetadata(dataset, seed, locale, movieIndex, title, actors, year, genres);
+
+        return new Movie(
+            movieIndex,
+            title,
+            actors,
+            year,
+            genres,
+            likes,
+            reviews,
+            trailer,
+            kind,
+            seasons,
+            runtimeMinutes,
+            ageRating,
+            badge,
+            director,
+            directorCredit,
+            synopsis);
+    }
+
+    private (
+        int RuntimeMinutes,
+        string AgeRating,
+        string? Badge,
+        string Director,
+        string DirectorCredit,
+        string Synopsis) GenerateMetadata(
+        LocaleDataset dataset,
+        ulong seed,
+        string locale,
+        long movieIndex,
+        string title,
+        IReadOnlyList<string> actors,
+        int year,
+        IReadOnlyList<Genre> genres)
+    {
+        var metaRng = DeterministicRandom.Create(seed, locale, movieIndex, "metadata");
+        var runtimeMinutes = metaRng.NextInt(82, 179);
+        var ageRating = dataset.AgeRatings is { Count: > 0 }
+            ? metaRng.Pick(dataset.AgeRatings)
+            : string.Empty;
+        var badge = metaRng.NextDouble() < 0.40 && dataset.Badges is { Count: > 0 }
+            ? metaRng.Pick(dataset.Badges)
+            : null;
+
+        var director = CreateNameGenerator(dataset.BogusLocale, metaRng.NextInt()).FullName();
+        var prevMovie = titleGenerator.Generate(locale, metaRng);
+        var directorCredit = dataset.DirectorCredits is { Count: > 0 }
+            ? metaRng.Pick(dataset.DirectorCredits)
+                .Replace("{director}", director, StringComparison.Ordinal)
+                .Replace("{prevMovie}", prevMovie, StringComparison.Ordinal)
+            : director;
+
+        var primaryActor = actors.Count > 0 ? actors[0] : string.Empty;
+        var primaryGenre = genres.Count > 0 ? genres[0].Name : string.Empty;
+        var synopsis = dataset.Synopses is { Count: > 0 }
+            ? metaRng.Pick(dataset.Synopses)
+                .Replace("{title}", title, StringComparison.Ordinal)
+                .Replace("{actor}", primaryActor, StringComparison.Ordinal)
+                .Replace("{director}", director, StringComparison.Ordinal)
+                .Replace("{genre}", primaryGenre, StringComparison.Ordinal)
+                .Replace("{year}", year.ToString(), StringComparison.Ordinal)
+            : string.Empty;
+
+        return (runtimeMinutes, ageRating, badge, director, directorCredit, synopsis);
     }
 
     private (ContentKind Kind, IReadOnlyList<Season> Seasons) GenerateSeriesData(
@@ -223,6 +292,10 @@ public sealed class BogusMovieGenerator(
             var names = CreateNameGenerator(dataset.BogusLocale, reviewRng.NextInt());
 
             var author = names.FullName();
+            var company = new Company(dataset.BogusLocale)
+            {
+                Random = new Randomizer(reviewRng.NextInt())
+            }.CompanyName();
             var rating = reviewRng.NextInt(1, 6);
 
             var pool = rating switch
@@ -241,7 +314,7 @@ public sealed class BogusMovieGenerator(
                 .Replace("{year}", yearText, StringComparison.Ordinal)
                 .Replace("{genre}", primaryGenre, StringComparison.Ordinal);
 
-            reviews.Add(new Review(author, text, rating));
+            reviews.Add(new Review(author, text, rating, company));
         }
 
         return reviews;
@@ -309,10 +382,11 @@ public sealed class BogusMovieGenerator(
                 ColorCorrection: color));
         }
 
-        const double duration = 9.5;
+        const double duration = 13.0;
         var titleAnimation = rng.Pick(TitleAnimations);
         var tagline = rng.Pick(dataset.Taglines);
         var transition = rng.Pick(TransitionTypes);
+        var layoutStyle = rng.Pick(TrailerLayoutStyles);
         var audioTrackId = audioPool.Count > 0
             ? rng.Pick(audioPool).Id
             : $"audio_{rng.NextInt(1, 21):D2}";
@@ -324,7 +398,8 @@ public sealed class BogusMovieGenerator(
             featuredActor,
             transition,
             audioTrackId,
-            clips);
+            clips,
+            layoutStyle);
     }
 
     private static MediaClipItem PickClip(

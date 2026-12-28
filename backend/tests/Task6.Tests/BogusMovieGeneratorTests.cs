@@ -205,10 +205,21 @@ public sealed class BogusMovieGeneratorTests
             Assert.NotEmpty(movie.Genres);
             Assert.InRange(movie.Year, 1975, 2026);
             Assert.InRange(movie.Trailer.Clips.Count, 2, 3);
-            Assert.InRange(movie.Trailer.DurationSeconds, 4.0, 12.0);
+            Assert.Equal(13.0, movie.Trailer.DurationSeconds);
+            Assert.InRange(movie.RuntimeMinutes, 82, 178);
+            Assert.False(string.IsNullOrWhiteSpace(movie.AgeRating));
+            Assert.False(string.IsNullOrWhiteSpace(movie.Director));
+            Assert.False(string.IsNullOrWhiteSpace(movie.DirectorCredit));
+            Assert.DoesNotContain("{director}", movie.DirectorCredit, StringComparison.Ordinal);
+            Assert.DoesNotContain("{prevMovie}", movie.DirectorCredit, StringComparison.Ordinal);
+            Assert.False(string.IsNullOrWhiteSpace(movie.Synopsis));
+            Assert.DoesNotContain("{title}", movie.Synopsis, StringComparison.Ordinal);
+            Assert.DoesNotContain("{actor}", movie.Synopsis, StringComparison.Ordinal);
+            Assert.DoesNotContain("{director}", movie.Synopsis, StringComparison.Ordinal);
             Assert.All(movie.Reviews, r =>
             {
                 Assert.False(string.IsNullOrWhiteSpace(r.Text));
+                Assert.False(string.IsNullOrWhiteSpace(r.Company));
                 Assert.DoesNotContain("lorem ipsum", r.Text, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("{title}", r.Text, StringComparison.Ordinal);
                 Assert.DoesNotContain("{actor}", r.Text, StringComparison.Ordinal);
@@ -295,6 +306,25 @@ public sealed class BogusMovieGeneratorTests
                 Assert.Equal(batchA[i].Seasons[s].Episodes, batchB[i].Seasons[s].Episodes);
                 Assert.Equal(batchA[i].Seasons[s].Trailer.Clips, batchB[i].Seasons[s].Trailer.Clips);
             }
+            Assert.Equal(batchA[i].RuntimeMinutes, batchB[i].RuntimeMinutes);
+            Assert.Equal(batchA[i].AgeRating, batchB[i].AgeRating);
+            Assert.Equal(batchA[i].Badge, batchB[i].Badge);
+            Assert.Equal(batchA[i].Director, batchB[i].Director);
+            Assert.Equal(batchA[i].DirectorCredit, batchB[i].DirectorCredit);
+            Assert.Equal(batchA[i].Synopsis, batchB[i].Synopsis);
+            Assert.Equal(batchA[i].Trailer.LayoutStyle, batchB[i].Trailer.LayoutStyle);
         }
+    }
+
+    [Fact]
+    public async Task GenerateBatchAsync_ProducesVariedBadgesRatingsAndLayoutStyles()
+    {
+        var batch = await _generator.GenerateBatchAsync(new MovieGenerationQuery("en-US", 42UL, 2.0, 1.0, 1, 50));
+
+        Assert.Contains(batch, m => m.Badge is not null);
+        Assert.Contains(batch, m => m.Badge is null);
+        Assert.True(batch.Select(m => m.AgeRating).Distinct().Count() >= 3);
+        Assert.True(batch.Select(m => m.RuntimeMinutes).Distinct().Count() >= 10);
+        Assert.Equal(3, batch.Select(m => m.Trailer.LayoutStyle).Distinct().Count());
     }
 }

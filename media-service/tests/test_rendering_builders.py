@@ -1,7 +1,15 @@
 import pytest
 
-from media_service.domain import ColorCorrection, TitleAnimation, TrailerClipSpec, TransitionType
+from media_service.domain import (
+    ColorCorrection,
+    TitleAnimation,
+    TrailerClipSpec,
+    TrailerLayoutStyle,
+    TransitionType,
+)
 from media_service.infrastructure.rendering.ffmpeg_trailer import (
+    TRANSITION_SECONDS,
+    _compute_segment_durations,
     build_card_animation_filter,
     build_video_segment_filter,
     compute_xfade_offsets,
@@ -50,3 +58,15 @@ def test_build_card_animation_filter_supports_all_animations(animation: TitleAni
 
 def test_format_subtitle_limits_to_two_genres() -> None:
     assert format_subtitle(2026, ("action", "thriller", "drama")) == "2026 • ACTION • THRILLER"
+    assert format_subtitle(2026, ("action", "thriller", "drama"), "PG-13") == "2026 • ACTION • THRILLER • PG-13"
+
+
+@pytest.mark.parametrize("layout_style", list(TrailerLayoutStyle))
+def test_compute_segment_durations_targets_13_seconds(layout_style: TrailerLayoutStyle) -> None:
+    clips, cards = _compute_segment_durations(3, total_duration=13.0, layout_style=layout_style)
+    n_transitions = len(clips) + len(cards) - 1
+    net_duration = sum(clips) + sum(cards) - n_transitions * TRANSITION_SECONDS
+
+    assert len(clips) == 3
+    assert len(cards) == 1
+    assert net_duration == pytest.approx(13.0, abs=0.05)

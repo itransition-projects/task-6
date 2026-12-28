@@ -36,6 +36,21 @@ _SYSTEM_BODY_FALLBACKS = (
     "C:/Windows/Fonts/arial.ttf",
     "C:/Windows/Fonts/segoeui.ttf",
 )
+_SYSTEM_SERIF_BOLD_FALLBACKS = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+    "C:/Windows/Fonts/georgiab.ttf",
+    "C:/Windows/Fonts/timesbd.ttf",
+)
+_SYSTEM_SERIF_REGULAR_FALLBACKS = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",
+    "C:/Windows/Fonts/georgia.ttf",
+    "C:/Windows/Fonts/times.ttf",
+)
+_SYSTEM_MONO_BOLD_FALLBACKS = (
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+    "C:/Windows/Fonts/consolab.ttf",
+    "C:/Windows/Fonts/courbd.ttf",
+)
 
 
 class CardStyle(StrEnum):
@@ -162,6 +177,9 @@ class FontRegistry:
         self._fonts_dir = fonts_dir or (Path(__file__).resolve().parents[4] / "assets" / "fonts")
         self._display_path = self._find_font(_DISPLAY_FONT_CANDIDATES, _SYSTEM_DISPLAY_FALLBACKS)
         self._body_path = self._find_font(_BODY_FONT_CANDIDATES, _SYSTEM_BODY_FALLBACKS)
+        self._serif_bold_path = self._find_font((), _SYSTEM_SERIF_BOLD_FALLBACKS) or self._display_path
+        self._serif_regular_path = self._find_font((), _SYSTEM_SERIF_REGULAR_FALLBACKS) or self._body_path
+        self._mono_bold_path = self._find_font((), _SYSTEM_MONO_BOLD_FALLBACKS) or self._display_path
 
     def _find_font(
         self,
@@ -188,6 +206,27 @@ class FontRegistry:
         if self._body_path is not None:
             return _load_truetype(str(self._body_path), size)
         return ImageFont.load_default()
+
+    def display_sans(self, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        return self.display(size)
+
+    def light_sans(self, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        return self.body(size)
+
+    def display_serif(self, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        if self._serif_bold_path is not None:
+            return _load_truetype(str(self._serif_bold_path), size)
+        return self.display(size)
+
+    def light_serif(self, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        if self._serif_regular_path is not None:
+            return _load_truetype(str(self._serif_regular_path), size)
+        return self.body(size)
+
+    def display_mono(self, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        if self._mono_bold_path is not None:
+            return _load_truetype(str(self._mono_bold_path), size)
+        return self.display(size)
 
 
 def _letterbox_bar_height(width: int, height: int) -> int:
@@ -605,5 +644,278 @@ def render_poster_overlay(
         poster_sub,
         tracking=3,
     )
+
+    return _apply_letterbox(overlay)
+
+
+def _fit_font_with_loader(
+    draw: ImageDraw.ImageDraw,
+    font_loader,
+    text: str,
+    *,
+    max_width: int,
+    start_size: int,
+    min_size: int,
+    tracking: int,
+) -> tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, list[str], int]:
+    """Shrink font size until text fits cleanly within max_width in <= 3 lines."""
+    for size in range(start_size, min_size - 1, -2):
+        font = font_loader(size)
+        lines = _wrap_text(draw, text, font, max_width, tracking, max_lines=2)
+        widest = max((_measure_tracked_width(draw, line, font, tracking) for line in lines), default=0)
+        if len(lines) <= 2 and widest <= max_width:
+            return font, lines, size
+    font = font_loader(min_size)
+    return font, _wrap_text(draw, text, font, max_width, tracking, max_lines=3), min_size
+
+
+def _draw_tracked_text_left(
+    draw: ImageDraw.ImageDraw,
+    left_x: int,
+    top_y: int,
+    text: str,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    fill: tuple[int, int, int, int],
+    tracking: int,
+) -> None:
+    cursor = float(left_x)
+    for char in text:
+        draw.text((cursor, top_y), char, font=font, fill=fill)
+        cursor += draw.textlength(char, font=font) + tracking
+
+
+def _draw_shadow_lines(
+    overlay: Image.Image,
+    lines: list[str],
+    *,
+    font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
+    tracking: int,
+    start_y: int,
+    line_step: int,
+    center_x: int,
+    left_x: int | None = None,
+) -> Image.Image:
+    shadow = Image.new("RGBA", overlay.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(shadow)
+    for idx, line in enumerate(lines):
+        y = start_y + idx * line_step + 2
+        if left_x is not None:
+            _draw_tracked_text_left(draw, left_x, y, line, font, (0, 0, 0, 215), tracking)
+        else:
+            _draw_tracked_text(draw, center_x, y, line, font, (0, 0, 0, 215), tracking)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=5.0))
+    return Image.alpha_composite(overlay, shadow)
+
+
+def _draw_hud_brackets(
+    draw: ImageDraw.ImageDraw,
+    box: tuple[int, int, int, int],
+    color: tuple[int, int, int, int],
+    *,
+    corner: int = 16,
+    stroke: int = 3,
+) -> None:
+    x0, y0, x1, y1 = box
+    draw.line([(x0, y0 + corner), (x0, y0), (x0 + corner, y0)], fill=color, width=stroke)
+    draw.line([(x1 - corner, y0), (x1, y0), (x1, y0 + corner)], fill=color, width=stroke)
+    draw.line([(x0, y1 - corner), (x0, y1), (x0 + corner, y1)], fill=color, width=stroke)
+    draw.line([(x1 - corner, y1), (x1, y1), (x1, y1 - corner)], fill=color, width=stroke)
+
+
+def render_video_text_overlay(
+    text: str,
+    *,
+    subtitle: str | None = None,
+    genres: tuple[str, ...] = (),
+    width: int = DEFAULT_WIDTH,
+    height: int = DEFAULT_HEIGHT,
+    position: str = "center",
+    fonts: FontRegistry | None = None,
+    style_seed: str | None = None,
+    style_override: CardStyle | None = None,
+) -> Image.Image:
+    """Render one of 6 distinct transparent RGBA typography overlays over live video."""
+    registry = fonts or FontRegistry()
+    palette = resolve_palette(genres, style_seed=style_seed, style_override=style_override)
+    overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    bar = _letterbox_bar_height(width, height)
+    cx = width // 2
+    upper_text = text.strip().upper()
+    has_subtitle = bool(subtitle and subtitle.strip())
+    upper_sub = subtitle.strip().upper() if has_subtitle and subtitle is not None else ""
+
+    if palette.style == CardStyle.CINEMA_GOLD:
+        font_loader = registry.display_serif
+        sub_loader = registry.light_serif
+        tracking = 4
+        max_width = int(width * 0.78)
+        start_size = int(height * (0.072 if len(upper_text) > 26 else 0.088))
+    elif palette.style == CardStyle.NEON_CYBER:
+        font_loader = registry.display_mono
+        sub_loader = registry.display_mono
+        tracking = 2
+        max_width = int(width * 0.74)
+        start_size = int(height * (0.064 if len(upper_text) > 26 else 0.078))
+    elif palette.style == CardStyle.CRIMSON_NOIR:
+        font_loader = registry.display_sans
+        sub_loader = registry.light_sans
+        tracking = 3
+        max_width = int(width * 0.70)
+        start_size = int(height * (0.068 if len(upper_text) > 26 else 0.084))
+    elif palette.style == CardStyle.SUNSET_FLARE:
+        font_loader = registry.display_sans
+        sub_loader = registry.light_sans
+        tracking = 4
+        max_width = int(width * 0.74)
+        start_size = int(height * (0.068 if len(upper_text) > 26 else 0.084))
+    elif palette.style == CardStyle.MINIMAL_LIGHT:
+        font_loader = registry.light_serif
+        sub_loader = registry.light_sans
+        tracking = 3
+        max_width = int(width * 0.72)
+        start_size = int(height * (0.068 if len(upper_text) > 26 else 0.082))
+    else:
+        font_loader = registry.light_sans
+        sub_loader = registry.light_sans
+        tracking = 6
+        max_width = int(width * 0.78)
+        start_size = int(height * (0.068 if len(upper_text) > 26 else 0.082))
+
+    probe = ImageDraw.Draw(overlay)
+    font, lines, size = _fit_font_with_loader(
+        probe,
+        font_loader,
+        upper_text,
+        max_width=max_width,
+        start_size=start_size,
+        min_size=18,
+        tracking=tracking,
+    )
+    sub_font = sub_loader(max(12, int(height * 0.030)))
+    line_step = int(size * 1.26)
+    block_height = len(lines) * line_step - (line_step - size)
+    sub_gap = 10
+    sub_h = max(16, int(height * 0.036)) if has_subtitle else 0
+    total_height = block_height + (sub_gap + sub_h if has_subtitle else 0)
+    widest = max((_measure_tracked_width(probe, ln, font, tracking) for ln in lines), default=0)
+    sub_w = _measure_tracked_width(probe, upper_sub, sub_font, 3) if has_subtitle else 0
+    content_w = max(widest, sub_w)
+
+    if position == "lower":
+        start_y = max(bar + 24, height - bar - total_height - 30)
+    else:
+        start_y = (height - total_height) // 2
+
+    if palette.style == CardStyle.CINEMA_GOLD:
+        y_norm = np.linspace(0.0, 1.0, height, dtype=np.float32)
+        dist = np.abs(y_norm - ((start_y + total_height / 2) / height))
+        scrim = np.zeros((height, width, 4), dtype=np.uint8)
+        scrim[..., 3] = (np.clip(1.0 - dist / 0.30, 0.0, 1.0) ** 1.4 * 165.0).astype(np.uint8)[:, None]
+        overlay = Image.alpha_composite(overlay, Image.fromarray(scrim, mode="RGBA"))
+        overlay = _draw_shadow_lines(overlay, lines, font=font, tracking=tracking, start_y=start_y, line_step=line_step, center_x=cx)
+
+        rule_half = min(int(content_w * 0.36), 170)
+        top_y = start_y - 16
+        bot_y = start_y + total_height + 14
+        gold = (*palette.accent, 235)
+        orn = ImageDraw.Draw(overlay)
+        orn.line([(cx - rule_half, top_y), (cx - 10, top_y)], fill=gold, width=2)
+        orn.line([(cx + 10, top_y), (cx + rule_half, top_y)], fill=gold, width=2)
+        orn.polygon([(cx, top_y - 4), (cx + 5, top_y), (cx, top_y + 4), (cx - 5, top_y)], fill=gold)
+        orn.line([(cx - rule_half // 2, bot_y), (cx + rule_half // 2, bot_y)], fill=(*palette.accent, 195), width=2)
+
+        overlay = _draw_glowing_lines(
+            overlay, lines, font=font, tracking=tracking, start_y=start_y, line_step=line_step,
+            text_color=(255, 242, 208, 255), glow_color=(226, 184, 96, 115), glow_radius=6.0, is_light=False,
+        )
+        if has_subtitle:
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (238, 212, 148, 245), 3)
+
+    elif palette.style == CardStyle.NEON_CYBER:
+        pad_x, pad_y = 32, 20
+        bx0 = max(24, cx - content_w // 2 - pad_x)
+        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
+        by0 = max(bar + 12, start_y - pad_y)
+        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(plate)
+        pd.rectangle([bx0, by0, bx1, by1], fill=(8, 14, 34, 155), outline=(56, 220, 236, 95), width=1)
+        _draw_hud_brackets(pd, (bx0 - 3, by0 - 3, bx1 + 3, by1 + 3), (56, 220, 236, 245), corner=18, stroke=3)
+        overlay = Image.alpha_composite(overlay, plate)
+        overlay = _draw_glowing_lines(
+            overlay, lines, font=font, tracking=tracking, start_y=start_y, line_step=line_step,
+            text_color=(236, 252, 255, 255), glow_color=(56, 220, 236, 125), glow_radius=7.0, is_light=False,
+        )
+        if has_subtitle:
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (232, 122, 194, 245), 3)
+
+    elif palette.style == CardStyle.CRIMSON_NOIR:
+        pad_x, pad_y = 28, 18
+        left_x = 68
+        bx0 = left_x - 20
+        bx1 = min(width - 40, left_x + content_w + pad_x)
+        by0 = max(bar + 12, start_y - pad_y)
+        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(plate)
+        pd.rectangle([bx0, by0, bx1, by1], fill=(22, 8, 12, 178))
+        pd.rectangle([bx0, by0, bx0 + 6, by1], fill=(224, 46, 62, 255))
+        overlay = Image.alpha_composite(overlay, plate)
+        td = ImageDraw.Draw(overlay)
+        for idx, line in enumerate(lines):
+            _draw_tracked_text_left(td, left_x, start_y + idx * line_step, line, font, (252, 248, 248, 255), tracking)
+        if has_subtitle:
+            _draw_tracked_text_left(td, left_x, start_y + block_height + sub_gap, upper_sub, sub_font, (236, 134, 144, 245), 3)
+
+    elif palette.style == CardStyle.SUNSET_FLARE:
+        pad_x, pad_y = 36, 20
+        bx0 = max(24, cx - content_w // 2 - pad_x)
+        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
+        by0 = max(bar + 12, start_y - pad_y)
+        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(plate)
+        pd.rounded_rectangle([bx0, by0, bx1, by1], radius=14, fill=(32, 14, 26, 168), outline=(246, 146, 62, 180), width=2)
+        overlay = Image.alpha_composite(overlay, plate)
+        overlay = _draw_glowing_lines(
+            overlay, lines, font=font, tracking=tracking, start_y=start_y, line_step=line_step,
+            text_color=(255, 244, 226, 255), glow_color=(246, 146, 62, 120), glow_radius=6.0, is_light=False,
+        )
+        if has_subtitle:
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (248, 192, 132, 245), 3)
+
+    elif palette.style == CardStyle.MINIMAL_LIGHT:
+        pad_x, pad_y = 38, 22
+        bx0 = max(24, cx - content_w // 2 - pad_x)
+        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
+        by0 = max(bar + 12, start_y - pad_y)
+        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(plate)
+        pd.rectangle([bx0, by0, bx1, by1], fill=(246, 242, 234, 218), outline=(34, 34, 38, 215), width=2)
+        pd.rectangle([bx0 + 6, by0 + 6, bx1 - 6, by1 - 6], outline=(162, 66, 48, 145), width=1)
+        overlay = Image.alpha_composite(overlay, plate)
+        td = ImageDraw.Draw(overlay)
+        for idx, line in enumerate(lines):
+            _draw_tracked_text(td, cx, start_y + idx * line_step, line, font, (24, 24, 28, 255), tracking)
+        if has_subtitle:
+            _draw_tracked_text(td, cx, start_y + block_height + sub_gap, upper_sub, sub_font, (132, 54, 42, 245), 3)
+
+    else:
+        band_pad = 18
+        by0 = max(bar + 10, start_y - band_pad)
+        by1 = min(height - bar - 10, start_y + total_height + band_pad)
+        plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(plate)
+        pd.rectangle([0, by0, width, by1], fill=(6, 24, 22, 142))
+        pd.line([(0, by0), (width, by0)], fill=(68, 206, 154, 185), width=2)
+        pd.line([(0, by1), (width, by1)], fill=(68, 206, 154, 185), width=2)
+        overlay = Image.alpha_composite(overlay, plate)
+        overlay = _draw_glowing_lines(
+            overlay, lines, font=font, tracking=tracking, start_y=start_y, line_step=line_step,
+            text_color=(234, 252, 245, 255), glow_color=(68, 206, 154, 110), glow_radius=6.0, is_light=False,
+        )
+        if has_subtitle:
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (124, 224, 186, 245), 4)
 
     return _apply_letterbox(overlay)

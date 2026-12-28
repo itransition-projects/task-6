@@ -29,6 +29,13 @@ enum TransitionType {
   TRANSITION_TYPE_CIRCLE_OPEN = 5;
 }
 
+enum TrailerLayoutStyle {
+  TRAILER_LAYOUT_STYLE_UNSPECIFIED = 0;
+  TRAILER_LAYOUT_STYLE_CARDS_ONLY = 1;
+  TRAILER_LAYOUT_STYLE_VIDEO_OVERLAYS = 2;
+  TRAILER_LAYOUT_STYLE_HYBRID = 3;
+}
+
 message HealthRequest {}
 
 message HealthResponse {
@@ -90,6 +97,9 @@ message MovieMetadata {
   repeated string genres = 7;
   string tagline = 8;
   string featured_actor = 9;
+  string director_credit = 10;
+  string age_rating = 11;
+  string badge = 12;
 }
 
 message RenderPosterRequest {
@@ -110,6 +120,7 @@ message RenderTrailerRequest {
   string audio_track_id = 5;
   string audio_track_key = 6;
   repeated TrailerClipSpec clips = 7;
+  TrailerLayoutStyle layout_style = 8;
 }
 
 message MediaChunk {

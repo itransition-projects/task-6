@@ -10,4 +10,8 @@ public sealed record LocaleDataset(
     IReadOnlyList<string> Taglines,
     string SeasonLabelFormat,
     string? SeasonPosterTitleFormat = null,
+    IReadOnlyList<string>? AgeRatings = null,
+    IReadOnlyList<string>? Badges = null,
+    IReadOnlyList<string>? DirectorCredits = null,
+    IReadOnlyList<string>? Synopses = null,
     ReviewDataset? Reviews = null);

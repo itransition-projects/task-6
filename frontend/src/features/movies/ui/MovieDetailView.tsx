@@ -53,6 +53,30 @@ export function MovieDetailView({ movie, locale, seed }: MovieDetailViewProps) {
                   <Calendar className="size-4" />
                   {formatYearRange(movie)}
                 </span>
+                {movie.runtimeMinutes > 0 && (
+                  <>
+                    <span className="text-muted-foreground/50">·</span>
+                    <span className="text-sm font-medium tabular-nums text-muted-foreground">
+                      {movie.runtimeMinutes} min
+                    </span>
+                  </>
+                )}
+                {movie.ageRating && (
+                  <>
+                    <span className="text-muted-foreground/50">·</span>
+                    <Badge variant="outline" className="font-mono font-semibold">
+                      {movie.ageRating}
+                    </Badge>
+                  </>
+                )}
+                {movie.badge && (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-500/40 bg-amber-500/15 font-semibold text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+                  >
+                    {movie.badge}
+                  </Badge>
+                )}
                 {isSeries(movie) && (
                   <>
                     <span className="text-muted-foreground/50">·</span>
@@ -80,9 +104,21 @@ export function MovieDetailView({ movie, locale, seed }: MovieDetailViewProps) {
                 {movie.title}
               </h1>
 
+              {movie.directorCredit && (
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  {movie.directorCredit}
+                </p>
+              )}
+
               {activeTrailer.tagline && (
                 <p className="text-sm font-semibold uppercase tracking-widest text-primary sm:text-base">
                   {activeTrailer.tagline}
+                </p>
+              )}
+
+              {movie.synopsis && (
+                <p className="max-w-3xl pt-1 text-base leading-relaxed text-foreground/85">
+                  {movie.synopsis}
                 </p>
               )}
             </div>
@@ -120,10 +156,10 @@ export function MovieDetailView({ movie, locale, seed }: MovieDetailViewProps) {
               <Film className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
               <div className="flex flex-col gap-1">
                 <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Trailer Style
+                  Director
                 </span>
                 <p className="text-base text-foreground">
-                  {activeTrailer.titleAnimation} · {activeTrailer.transitionType}
+                  {movie.director || '—'}
                 </p>
               </div>
             </div>

@@ -33,9 +33,16 @@ function ReviewCard({ review }: { review: Review }) {
   return (
     <li className="rounded-xl border border-border/80 bg-card/80 p-4 shadow-xs">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-[15px] font-semibold text-foreground">
-          {review.author}
-        </span>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <span className="text-[15px] font-semibold text-foreground">
+            {review.author}
+          </span>
+          {review.company && (
+            <span className="truncate text-xs italic text-muted-foreground">
+              {review.company}
+            </span>
+          )}
+        </div>
         <span
           aria-label={`${review.rating} out of 5 stars`}
           className="inline-flex items-center gap-0.5"

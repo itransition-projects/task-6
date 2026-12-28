@@ -64,15 +64,31 @@ export const MovieCard = memo(function MovieCard({
           #{movie.index}
         </span>
 
-        <span className="absolute top-2.5 right-2.5 inline-flex h-6 items-center rounded-full border border-white/20 bg-black/55 px-2 text-xs font-semibold tabular-nums text-white backdrop-blur-md sm:top-3 sm:right-3 sm:h-7 sm:px-2.5">
-          {formatYearRange(movie)}
-        </span>
-
-        {isSeries(movie) && (
-          <span className="absolute bottom-2.5 left-2.5 inline-flex h-6 items-center gap-1.5 rounded-full border border-white/25 bg-primary/85 px-2 text-xs font-semibold text-primary-foreground shadow-sm backdrop-blur-md sm:bottom-3 sm:left-3 sm:h-7 sm:px-2.5">
-            <Tv className="size-3.5" />
-            Series · {formatSeasonsCount(movie.seasons.length)}
+        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 sm:top-3 sm:right-3">
+          {movie.ageRating && (
+            <span className="inline-flex h-6 items-center rounded-full border border-white/20 bg-black/55 px-2 font-mono text-[11px] font-semibold text-white backdrop-blur-md sm:h-7">
+              {movie.ageRating}
+            </span>
+          )}
+          <span className="inline-flex h-6 items-center rounded-full border border-white/20 bg-black/55 px-2 text-xs font-semibold tabular-nums text-white backdrop-blur-md sm:h-7 sm:px-2.5">
+            {formatYearRange(movie)}
           </span>
+        </div>
+
+        {(movie.badge || isSeries(movie)) && (
+          <div className="absolute bottom-2.5 left-2.5 flex flex-wrap items-center gap-1.5 sm:bottom-3 sm:left-3">
+            {movie.badge && (
+              <span className="inline-flex h-6 items-center rounded-full border border-amber-300/40 bg-amber-500/85 px-2 text-xs font-semibold text-neutral-950 shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
+                {movie.badge}
+              </span>
+            )}
+            {isSeries(movie) && (
+              <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-white/25 bg-primary/85 px-2 text-xs font-semibold text-primary-foreground shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
+                <Tv className="size-3.5" />
+                Series · {formatSeasonsCount(movie.seasons.length)}
+              </span>
+            )}
+          </div>
         )}
 
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity duration-200 group-hover:opacity-100">

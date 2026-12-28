@@ -9,6 +9,7 @@ from media_service.domain import (
     RenderTrailerCommand,
     TitleAnimation,
     TrailerClipSpec,
+    TrailerLayoutStyle,
     TransitionType,
 )
 from media_service.presentation.generated import media_service_pb2 as pb
@@ -27,6 +28,12 @@ _TRANSITION_TYPE_MAP: dict[int, TransitionType] = {
     pb.TRANSITION_TYPE_WIPE_LEFT: TransitionType.WIPE_LEFT,
     pb.TRANSITION_TYPE_WIPE_RIGHT: TransitionType.WIPE_RIGHT,
     pb.TRANSITION_TYPE_CIRCLE_OPEN: TransitionType.CIRCLE_OPEN,
+}
+
+_LAYOUT_STYLE_MAP: dict[int, TrailerLayoutStyle] = {
+    pb.TRAILER_LAYOUT_STYLE_CARDS_ONLY: TrailerLayoutStyle.CARDS_ONLY,
+    pb.TRAILER_LAYOUT_STYLE_VIDEO_OVERLAYS: TrailerLayoutStyle.VIDEO_OVERLAYS,
+    pb.TRAILER_LAYOUT_STYLE_HYBRID: TrailerLayoutStyle.HYBRID,
 }
 
 
@@ -78,6 +85,9 @@ def map_movie_metadata(proto: pb.MovieMetadata) -> MovieMetadata:
         genres=tuple(proto.genres),
         tagline=proto.tagline,
         featured_actor=proto.featured_actor,
+        director_credit=proto.director_credit,
+        age_rating=proto.age_rating,
+        badge=proto.badge,
     )
 
 
@@ -115,4 +125,5 @@ def map_trailer_command(request: pb.RenderTrailerRequest) -> RenderTrailerComman
         audio_track_id=request.audio_track_id or None,
         audio_track_key=request.audio_track_key or None,
         clips=tuple(map_clip_spec(clip) for clip in request.clips),
+        layout_style=_LAYOUT_STYLE_MAP.get(request.layout_style, TrailerLayoutStyle.HYBRID),
     )

@@ -1,4 +1,4 @@
-from media_service.domain.enums import TitleAnimation, TransitionType
+from media_service.domain.enums import TitleAnimation, TrailerLayoutStyle, TransitionType
 from media_service.domain.errors import (
     AssetNotFoundError,
     CatalogLoadError,
@@ -38,5 +38,6 @@ __all__ = [
     "RenderedMedia",
     "TitleAnimation",
     "TrailerClipSpec",
+    "TrailerLayoutStyle",
     "TransitionType",
 ]

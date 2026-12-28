@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from media_service.application.ports import LocalAssetPort
-from media_service.domain.enums import TitleAnimation, TransitionType
+from media_service.domain.enums import TitleAnimation, TrailerLayoutStyle, TransitionType
 from media_service.domain.errors import RenderError
 from media_service.domain.models import (
     RenderedFile,
@@ -23,6 +23,7 @@ from media_service.infrastructure.rendering.typography import (
     LETTERBOX_RATIO,
     FontRegistry,
     render_title_card,
+    render_video_text_overlay,
 )
 
 FPS = 24
@@ -43,6 +44,7 @@ class TimelineSegment:
     duration: float
     input_index: int
     clip: TrailerClipSpec | None = None
+    overlay_input_index: int | None = None
 
 
 def _anim_fade_zoom(frames: int, width: int, height: int) -> str:
@@ -129,7 +131,7 @@ def build_video_segment_filter(
     return (
         f"trim=start={start_offset:.3f},"
         f"setpts=(PTS-STARTPTS)/{speed:.3f},"
-        f"tpad=stop_mode=clone:stop_duration=4,"
+        f"tpad=stop_mode=clone:stop_duration=6,"
         f"trim=duration={duration:.3f},setpts=PTS-STARTPTS,"
         f"{grade}{letterbox},"
         f"fps={FPS},setsar=1,format=yuv420p"
@@ -158,17 +160,23 @@ def build_card_animation_filter(
 def _compute_segment_durations(
     clip_count: int,
     total_duration: float,
+    layout_style: TrailerLayoutStyle = TrailerLayoutStyle.VIDEO_OVERLAYS,
 ) -> tuple[list[float], list[float]]:
-    """Return (clip_durations, card_durations) accounting for xfade overlaps."""
+    """Return (clip_durations, card_durations) accounting for xfade overlaps.
+
+    Always keeps only a single final solid End Title Card so the vast majority
+    of the trailer is continuous video footage with transparent RGBA overlays.
+    """
+    _ = layout_style
     if clip_count >= 3:
-        raw_clips = [2.60, 2.50, 2.40]
-        raw_cards = [1.25, 1.15, 1.85]
+        raw_clips = [3.85, 3.70, 3.65]
+        raw_cards = [2.85]
     elif clip_count == 2:
-        raw_clips = [2.95, 2.75]
-        raw_cards = [1.30, 2.05]
+        raw_clips = [5.40, 5.45]
+        raw_cards = [2.85]
     else:
-        raw_clips = [5.85]
-        raw_cards = [2.50]
+        raw_clips = [10.50]
+        raw_cards = [2.85]
 
     n_transitions = len(raw_clips) + len(raw_cards) - 1
     raw_total = sum(raw_clips) + sum(raw_cards) - n_transitions * TRANSITION_SECONDS
@@ -203,14 +211,18 @@ class FfmpegTrailerRenderer:
     def render_trailer(self, command: RenderTrailerCommand, output_path: Path) -> RenderedFile:
         output_path.parent.mkdir(parents=True, exist_ok=True)
         selected_clips = command.clips[:3]
-        total_duration = clamp(command.duration_seconds, 8.0, 12.0)
+        total_duration = clamp(command.duration_seconds, 8.0, 15.0)
+        layout_style = command.layout_style
         clip_durations, card_durations = _compute_segment_durations(
-            len(selected_clips), total_duration
+            len(selected_clips), total_duration, layout_style
         )
 
         with tempfile.TemporaryDirectory(prefix="task6_trailer_") as tmp_dir_str:
             tmp_dir = Path(tmp_dir_str)
-            card_paths = self._generate_cards(command, len(card_durations), tmp_dir)
+            card_paths = self._generate_cards(command, len(card_durations), layout_style, tmp_dir)
+            overlay_paths = self._generate_video_overlays(
+                command, len(selected_clips), layout_style, tmp_dir
+            )
             clip_paths = [self._asset_store.get_local_path(c.clip_key) for c in selected_clips]
             audio_path = (
                 self._asset_store.get_local_path(command.audio_track_key)
@@ -224,6 +236,7 @@ class FfmpegTrailerRenderer:
                 selected_clips=selected_clips,
                 clip_paths=clip_paths,
                 card_paths=card_paths,
+                overlay_paths=overlay_paths,
                 clip_durations=clip_durations,
                 card_durations=card_durations,
                 audio_path=audio_path,
@@ -250,38 +263,70 @@ class FfmpegTrailerRenderer:
         self,
         command: RenderTrailerCommand,
         card_count: int,
+        layout_style: TrailerLayoutStyle,
         tmp_dir: Path,
     ) -> list[Path]:
+        _ = (card_count, layout_style)
         movie = command.movie
-        subtitle = format_subtitle(movie.year, movie.genres)
-        specs: list[tuple[str, str | None, int]] = []
-
-        if card_count == 3:
-            specs.append((movie.tagline or "COMING SOON", None, 10))
-            specs.append((movie.featured_actor or movie.title, None, 8))
-            specs.append((movie.title, subtitle, 6))
-        elif card_count == 2:
-            specs.append((movie.tagline or "COMING SOON", None, 10))
-            specs.append((movie.title, subtitle, 6))
-        else:
-            specs.append((movie.title, subtitle, 6))
-
+        subtitle = format_subtitle(movie.year, movie.genres, movie.age_rating)
         style_seed = f"{movie.seed}:{movie.index}"
-        paths: list[Path] = []
-        for idx, (title, sub, tracking) in enumerate(specs):
-            img = render_title_card(
-                title,
-                subtitle=sub,
+        img = render_title_card(
+            movie.title,
+            subtitle=subtitle,
+            genres=movie.genres,
+            width=self._width,
+            height=self._height,
+            tracking=6,
+            fonts=self._fonts,
+            style_seed=style_seed,
+        )
+        path = tmp_dir / "card_0.png"
+        img.convert("RGB").save(path, format="PNG")
+        return [path]
+
+    def _generate_video_overlays(
+        self,
+        command: RenderTrailerCommand,
+        clip_count: int,
+        layout_style: TrailerLayoutStyle,
+        tmp_dir: Path,
+    ) -> dict[int, Path]:
+        movie = command.movie
+        style_seed = f"{movie.seed}:{movie.index}"
+        director_or_tagline = movie.director_credit.strip() or movie.tagline or "COMING SOON"
+        badge = movie.badge.strip() or None
+
+        if layout_style == TrailerLayoutStyle.CARDS_ONLY:
+            positions = ("lower", "center", "lower")
+        elif layout_style == TrailerLayoutStyle.HYBRID:
+            positions = ("center", "lower", "lower")
+        else:
+            positions = ("center", "center", "center")
+
+        overlay_specs: dict[int, tuple[str, str | None, str]] = {
+            0: (director_or_tagline, badge, positions[0]),
+        }
+        if clip_count >= 2:
+            overlay_specs[1] = (movie.tagline or "COMING SOON", None, positions[1])
+        if clip_count >= 3:
+            clip2_text = movie.featured_actor.strip() or badge or movie.tagline or movie.title
+            overlay_specs[2] = (clip2_text, None, positions[2])
+
+        paths: dict[int, Path] = {}
+        for clip_idx, (text, subtitle, position) in overlay_specs.items():
+            img = render_video_text_overlay(
+                text,
+                subtitle=subtitle,
                 genres=movie.genres,
                 width=self._width,
                 height=self._height,
-                tracking=tracking,
+                position=position,
                 fonts=self._fonts,
                 style_seed=style_seed,
             )
-            path = tmp_dir / f"card_{idx}.png"
-            img.convert("RGB").save(path, format="PNG")
-            paths.append(path)
+            path = tmp_dir / f"overlay_{clip_idx}.png"
+            img.save(path, format="PNG")
+            paths[clip_idx] = path
         return paths
 
     def _build_ffmpeg_command(
@@ -291,6 +336,7 @@ class FfmpegTrailerRenderer:
         selected_clips: tuple[TrailerClipSpec, ...],
         clip_paths: list[Path],
         card_paths: list[Path],
+        overlay_paths: dict[int, Path],
         clip_durations: list[float],
         card_durations: list[float],
         audio_path: Path | None,
@@ -301,40 +347,76 @@ class FfmpegTrailerRenderer:
         segments: list[TimelineSegment] = []
         next_idx = 0
 
+        cards_after_clip: dict[int, int] = {}
+        if len(card_paths) == len(selected_clips):
+            for idx in range(len(card_paths)):
+                cards_after_clip[idx] = idx
+        elif len(card_paths) == 2 and len(selected_clips) >= 3:
+            cards_after_clip[0] = 0
+            cards_after_clip[len(selected_clips) - 1] = 1
+        elif len(card_paths) == 1:
+            cards_after_clip[len(selected_clips) - 1] = 0
+        else:
+            for card_idx in range(len(card_paths)):
+                cards_after_clip[min(card_idx, len(selected_clips) - 1)] = card_idx
+
+        uses_zoompan = command.title_animation in {
+            TitleAnimation.FADE_ZOOM,
+            TitleAnimation.KINETIC_SPLIT,
+        }
+
         for idx, clip in enumerate(selected_clips):
+            clip_input_idx = next_idx
             inputs.extend(["-i", str(clip_paths[idx])])
+            next_idx += 1
+
+            overlay_input_idx: int | None = None
+            if idx in overlay_paths:
+                ov_duration = max(0.9, min(clip_durations[idx] - 0.6, 2.45))
+                overlay_input_idx = next_idx
+                inputs.extend(
+                    [
+                        "-loop",
+                        "1",
+                        "-framerate",
+                        str(FPS),
+                        "-t",
+                        f"{ov_duration:.3f}",
+                        "-i",
+                        str(overlay_paths[idx]),
+                    ]
+                )
+                next_idx += 1
+
             segments.append(
                 TimelineSegment(
                     kind="video",
                     duration=clip_durations[idx],
-                    input_index=next_idx,
+                    input_index=clip_input_idx,
                     clip=clip,
+                    overlay_input_index=overlay_input_idx,
                 )
             )
-            next_idx += 1
 
-            if idx < len(card_paths):
-                uses_zoompan = command.title_animation in {
-                    TitleAnimation.FADE_ZOOM,
-                    TitleAnimation.KINETIC_SPLIT,
-                }
+            if idx in cards_after_clip:
+                card_idx = cards_after_clip[idx]
                 if uses_zoompan:
-                    inputs.extend(["-i", str(card_paths[idx])])
+                    inputs.extend(["-i", str(card_paths[card_idx])])
                 else:
                     inputs.extend(
                         [
                             "-loop",
                             "1",
                             "-t",
-                            f"{card_durations[idx] + 0.5:.3f}",
+                            f"{card_durations[card_idx] + 0.5:.3f}",
                             "-i",
-                            str(card_paths[idx]),
+                            str(card_paths[card_idx]),
                         ]
                     )
                 segments.append(
                     TimelineSegment(
                         kind="card",
-                        duration=card_durations[idx],
+                        duration=card_durations[card_idx],
                         input_index=next_idx,
                     )
                 )
@@ -359,6 +441,24 @@ class FfmpegTrailerRenderer:
         for idx, seg in enumerate(segments):
             if seg.kind == "video" and seg.clip is not None:
                 vf = build_video_segment_filter(seg.clip, seg.duration, self._width, self._height)
+                if seg.overlay_input_index is not None:
+                    ov_start = 0.40
+                    ov_dur = max(0.9, min(seg.duration - 0.6, 2.45))
+                    fade_out_st = max(0.1, ov_dur - 0.35)
+                    filter_parts.append(f"[{seg.input_index}:v]{vf}[vb{idx}]")
+                    filter_parts.append(
+                        f"[{seg.overlay_input_index}:v]format=rgba,"
+                        f"scale={self._width}:{self._height},"
+                        f"fade=t=in:st=0:d=0.35:alpha=1,"
+                        f"fade=t=out:st={fade_out_st:.3f}:d=0.35:alpha=1,"
+                        f"setpts=PTS+{ov_start:.3f}/TB[ov{idx}]"
+                    )
+                    filter_parts.append(
+                        f"[vb{idx}][ov{idx}]overlay=0:0:eof_action=pass:shortest=0,"
+                        f"format=yuv420p[v{idx}]"
+                    )
+                else:
+                    filter_parts.append(f"[{seg.input_index}:v]{vf}[v{idx}]")
             else:
                 vf = build_card_animation_filter(
                     command.title_animation,
@@ -366,7 +466,7 @@ class FfmpegTrailerRenderer:
                     self._width,
                     self._height,
                 )
-            filter_parts.append(f"[{seg.input_index}:v]{vf}[v{idx}]")
+                filter_parts.append(f"[{seg.input_index}:v]{vf}[v{idx}]")
 
         transition = map_xfade_transition(command.transition_type)
         offsets = compute_xfade_offsets([s.duration for s in segments], TRANSITION_SECONDS)

@@ -12,6 +12,8 @@ export type TransitionType =
   | 'WipeRight'
   | 'CircleOpen'
 
+export type TrailerLayoutStyle = 'CardsOnly' | 'VideoOverlays' | 'Hybrid'
+
 export interface Genre {
   id: string
   name: string
@@ -21,6 +23,7 @@ export interface Review {
   author: string
   text: string
   rating: number
+  company?: string | null
 }
 
 export interface ColorCorrection {
@@ -46,6 +49,7 @@ export interface TrailerSpec {
   transitionType: TransitionType
   audioTrackId: string | null
   clips: TrailerClipSpec[]
+  layoutStyle?: TrailerLayoutStyle
 }
 
 export type ContentKind = 'Movie' | 'Series'
@@ -76,6 +80,12 @@ export interface Movie {
   trailer: TrailerSpec
   kind: ContentKind
   seasons: Season[]
+  runtimeMinutes: number
+  ageRating: string
+  badge: string | null
+  director: string
+  directorCredit: string
+  synopsis: string
 }
 
 export interface MovieBatchResult {

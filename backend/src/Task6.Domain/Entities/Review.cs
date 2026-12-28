@@ -3,4 +3,5 @@
 public sealed record Review(
     string Author,
     string Text,
-    int Rating);
+    int Rating,
+    string? Company = null);

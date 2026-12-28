@@ -42,11 +42,29 @@ export function MovieExpandedPanel({
           season={selectedSeason}
         />
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <LikesBadge count={movie.likes} />
+          {movie.badge && (
+            <Badge
+              variant="outline"
+              className="border-amber-500/40 bg-amber-500/15 font-semibold text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
+            >
+              {movie.badge}
+            </Badge>
+          )}
           <Badge variant="secondary" className="tabular-nums">
             {formatYearRange(movie)}
           </Badge>
+          {movie.runtimeMinutes > 0 && (
+            <Badge variant="outline" className="tabular-nums">
+              {movie.runtimeMinutes} min
+            </Badge>
+          )}
+          {movie.ageRating && (
+            <Badge variant="outline" className="font-mono font-semibold">
+              {movie.ageRating}
+            </Badge>
+          )}
           {isSeries(movie) && (
             <Badge
               variant="outline"
@@ -66,15 +84,31 @@ export function MovieExpandedPanel({
           <h3 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
             {movie.title}
           </h3>
+          {movie.directorCredit && (
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              {movie.directorCredit}
+            </p>
+          )}
           {activeTrailer.tagline && (
             <p className="text-sm font-medium uppercase tracking-wider text-primary">
               {activeTrailer.tagline}
+            </p>
+          )}
+          {movie.synopsis && (
+            <p className="pt-1 text-sm leading-relaxed text-foreground/85">
+              {movie.synopsis}
             </p>
           )}
           <p className="pt-1 text-[15px] leading-relaxed text-muted-foreground">
             <span className="font-medium text-foreground">Starring:</span>{' '}
             {movie.actors.join(', ')}
           </p>
+          {movie.director && (
+            <p className="text-[15px] leading-relaxed text-muted-foreground">
+              <span className="font-medium text-foreground">Director:</span>{' '}
+              {movie.director}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap gap-2">
