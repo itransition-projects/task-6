@@ -22,7 +22,8 @@ internal static class MediaProtoMapper
         int catalogVersion,
         Movie movie,
         Season? season = null,
-        string? seasonPosterTitle = null)
+        string? seasonPosterTitle = null,
+        bool isPoster = false)
     {
         var trailer = season?.Trailer ?? movie.Trailer;
         var cacheSuffix = season is not null ? $":s{season.SeasonNumber}" : string.Empty;
@@ -31,10 +32,13 @@ internal static class MediaProtoMapper
             ? (seasonPosterTitle ?? $"{movie.Title} — {season.Title}")
             : movie.Title;
         var year = season?.Year ?? movie.Year;
+        var cacheKey = isPoster
+            ? $"v8:c{catalogVersion}:poster:{locale}:{seed}:{movie.Index}{cacheSuffix}"
+            : $"v8:c{catalogVersion}:d{durationKey}:l{(int)trailer.LayoutStyle}:{locale}:{seed}:{movie.Index}{cacheSuffix}";
 
         var metadata = new MovieMetadata
         {
-            CacheKey = $"v8:c{catalogVersion}:d{durationKey}:l{(int)trailer.LayoutStyle}:{locale}:{seed}:{movie.Index}{cacheSuffix}",
+            CacheKey = cacheKey,
             Locale = locale,
             Seed = seed.ToString(),
             Index = movie.Index,

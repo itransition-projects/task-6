@@ -12,8 +12,6 @@ export type TransitionType =
   | 'WipeRight'
   | 'CircleOpen'
 
-export type TrailerLayoutStyle = 'CardsOnly' | 'VideoOverlays' | 'Hybrid'
-
 export interface Genre {
   id: string
   name: string
@@ -49,7 +47,6 @@ export interface TrailerSpec {
   transitionType: TransitionType
   audioTrackId: string | null
   clips: TrailerClipSpec[]
-  layoutStyle?: TrailerLayoutStyle
 }
 
 export type ContentKind = 'Movie' | 'Series'

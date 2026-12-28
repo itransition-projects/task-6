@@ -74,15 +74,15 @@
     "Cult Classic"
   ],
   "directorCredits": [
-    "FROM THE DIRECTOR OF «{prevMovie}»",
+    "FROM THE DIRECTOR OF \"{prevMovie}\"",
     "DIRECTED BY ACADEMY AWARD WINNER {director}",
     "A FILM BY {director}",
     "FROM THE VISIONARY DIRECTOR {director}",
-    "FROM THE CREATOR OF «{prevMovie}»",
+    "FROM THE CREATOR OF \"{prevMovie}\"",
     "DIRECTED BY {director}"
   ],
   "synopses": [
-    "When a buried secret threatens everything they built, {actor} must confront a relentless past in this {year} {genre} directed by {director}.",
+    "When a buried secret threatens everything they built, {actor} must confront a relentless past in this {year} {genre} feature directed by {director}.",
     "Set against an unforgiving backdrop, {title} follows {actor} on a high-stakes journey where every alliance comes at a price. Directed by {director}.",
     "After years apart, unexpected events pull {actor} back into a world of intrigue and betrayal. {director} crafts a sharp {genre} story about loyalty and survival.",
     "In {year}, one reckless decision changes the fate of an entire city. Starring {actor} and helmed by {director}, {title} blends tension with unforgettable character drama.",

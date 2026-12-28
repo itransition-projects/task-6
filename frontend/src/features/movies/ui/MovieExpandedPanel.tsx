@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatSeasonsCount, formatYearRange, isSeries } from '../lib/seriesFormat'
 import type { Movie } from '../model/types'
 import { LikesBadge } from './LikesBadge'
+import { MovieMetadataBadges } from './MovieMetadataBadges'
 import { ReviewsList } from './ReviewsList'
 import { SeasonsBrowser } from './SeasonsBrowser'
 import { TrailerPlayer } from './TrailerPlayer'
@@ -44,27 +45,14 @@ export function MovieExpandedPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           <LikesBadge count={movie.likes} />
-          {movie.badge && (
-            <Badge
-              variant="outline"
-              className="border-amber-500/40 bg-amber-500/15 font-semibold text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
-            >
-              {movie.badge}
-            </Badge>
-          )}
           <Badge variant="secondary" className="tabular-nums">
             {formatYearRange(movie)}
           </Badge>
-          {movie.runtimeMinutes > 0 && (
-            <Badge variant="outline" className="tabular-nums">
-              {movie.runtimeMinutes} min
-            </Badge>
-          )}
-          {movie.ageRating && (
-            <Badge variant="outline" className="font-mono font-semibold">
-              {movie.ageRating}
-            </Badge>
-          )}
+          <MovieMetadataBadges
+            runtimeMinutes={movie.runtimeMinutes}
+            ageRating={movie.ageRating}
+            badge={movie.badge}
+          />
           {isSeries(movie) && (
             <Badge
               variant="outline"

@@ -38,7 +38,7 @@ public sealed class GrpcMediaServiceClient(
         var seasonPosterTitle = FormatSeasonPosterTitle(locale, movie, season);
         var request = new RenderPosterRequest
         {
-            Movie = MediaProtoMapper.MapMovie(locale, seed, catalogVersion, movie, season, seasonPosterTitle),
+            Movie = MediaProtoMapper.MapMovie(locale, seed, catalogVersion, movie, season, seasonPosterTitle, isPoster: true),
             PrimaryClip = primaryClip
         };
 

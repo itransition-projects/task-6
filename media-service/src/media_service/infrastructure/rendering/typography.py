@@ -669,6 +669,43 @@ def _fit_font_with_loader(
     return font, _wrap_text(draw, text, font, max_width, tracking, max_lines=3), min_size
 
 
+def _fit_subtitle_font(
+    draw: ImageDraw.ImageDraw,
+    font_loader,
+    text: str,
+    *,
+    max_width: int,
+    start_size: int,
+    min_size: int,
+    tracking: int,
+) -> tuple[ImageFont.FreeTypeFont | ImageFont.ImageFont, int]:
+    for size in range(start_size, min_size - 1, -1):
+        font = font_loader(size)
+        width = _measure_tracked_width(draw, text, font, tracking)
+        if width <= max_width:
+            return font, width
+    font = font_loader(min_size)
+    return font, _measure_tracked_width(draw, text, font, tracking)
+
+
+def _centered_plate_box(
+    cx: int,
+    content_w: int,
+    width: int,
+    height: int,
+    bar: int,
+    start_y: int,
+    total_height: int,
+    pad_x: int,
+    pad_y: int,
+) -> tuple[int, int, int, int]:
+    bx0 = max(24, cx - content_w // 2 - pad_x)
+    bx1 = min(width - 24, cx + content_w // 2 + pad_x)
+    by0 = max(bar + 12, start_y - pad_y)
+    by1 = min(height - bar - 12, start_y + total_height + pad_y)
+    return bx0, by0, bx1, by1
+
+
 def _draw_tracked_text_left(
     draw: ImageDraw.ImageDraw,
     left_x: int,
@@ -791,14 +828,27 @@ def render_video_text_overlay(
         min_size=18,
         tracking=tracking,
     )
-    sub_font = sub_loader(max(12, int(height * 0.030)))
+    sub_tracking = 4 if palette.style == CardStyle.EMERALD_MYSTERY else 3
+    if has_subtitle:
+        sub_max_width = max_width if palette.style != CardStyle.CRIMSON_NOIR else width - 136
+        sub_font, sub_w = _fit_subtitle_font(
+            probe,
+            sub_loader,
+            upper_sub,
+            max_width=sub_max_width,
+            start_size=max(12, int(height * 0.030)),
+            min_size=10,
+            tracking=sub_tracking,
+        )
+    else:
+        sub_font = sub_loader(max(12, int(height * 0.030)))
+        sub_w = 0
     line_step = int(size * 1.26)
     block_height = len(lines) * line_step - (line_step - size)
     sub_gap = 10
     sub_h = max(16, int(height * 0.036)) if has_subtitle else 0
     total_height = block_height + (sub_gap + sub_h if has_subtitle else 0)
     widest = max((_measure_tracked_width(probe, ln, font, tracking) for ln in lines), default=0)
-    sub_w = _measure_tracked_width(probe, upper_sub, sub_font, 3) if has_subtitle else 0
     content_w = max(widest, sub_w)
 
     if position == "lower":
@@ -832,11 +882,7 @@ def render_video_text_overlay(
             _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (238, 212, 148, 245), 3)
 
     elif palette.style == CardStyle.NEON_CYBER:
-        pad_x, pad_y = 32, 20
-        bx0 = max(24, cx - content_w // 2 - pad_x)
-        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
-        by0 = max(bar + 12, start_y - pad_y)
-        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        bx0, by0, bx1, by1 = _centered_plate_box(cx, content_w, width, height, bar, start_y, total_height, 32, 20)
         plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         pd = ImageDraw.Draw(plate)
         pd.rectangle([bx0, by0, bx1, by1], fill=(8, 14, 34, 155), outline=(56, 220, 236, 95), width=1)
@@ -847,7 +893,7 @@ def render_video_text_overlay(
             text_color=(236, 252, 255, 255), glow_color=(56, 220, 236, 125), glow_radius=7.0, is_light=False,
         )
         if has_subtitle:
-            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (232, 122, 194, 245), 3)
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (232, 122, 194, 245), sub_tracking)
 
     elif palette.style == CardStyle.CRIMSON_NOIR:
         pad_x, pad_y = 28, 18
@@ -865,14 +911,10 @@ def render_video_text_overlay(
         for idx, line in enumerate(lines):
             _draw_tracked_text_left(td, left_x, start_y + idx * line_step, line, font, (252, 248, 248, 255), tracking)
         if has_subtitle:
-            _draw_tracked_text_left(td, left_x, start_y + block_height + sub_gap, upper_sub, sub_font, (236, 134, 144, 245), 3)
+            _draw_tracked_text_left(td, left_x, start_y + block_height + sub_gap, upper_sub, sub_font, (236, 134, 144, 245), sub_tracking)
 
     elif palette.style == CardStyle.SUNSET_FLARE:
-        pad_x, pad_y = 36, 20
-        bx0 = max(24, cx - content_w // 2 - pad_x)
-        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
-        by0 = max(bar + 12, start_y - pad_y)
-        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        bx0, by0, bx1, by1 = _centered_plate_box(cx, content_w, width, height, bar, start_y, total_height, 36, 20)
         plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         pd = ImageDraw.Draw(plate)
         pd.rounded_rectangle([bx0, by0, bx1, by1], radius=14, fill=(32, 14, 26, 168), outline=(246, 146, 62, 180), width=2)
@@ -882,14 +924,10 @@ def render_video_text_overlay(
             text_color=(255, 244, 226, 255), glow_color=(246, 146, 62, 120), glow_radius=6.0, is_light=False,
         )
         if has_subtitle:
-            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (248, 192, 132, 245), 3)
+            _draw_tracked_text(ImageDraw.Draw(overlay), cx, start_y + block_height + sub_gap, upper_sub, sub_font, (248, 192, 132, 245), sub_tracking)
 
     elif palette.style == CardStyle.MINIMAL_LIGHT:
-        pad_x, pad_y = 38, 22
-        bx0 = max(24, cx - content_w // 2 - pad_x)
-        bx1 = min(width - 24, cx + content_w // 2 + pad_x)
-        by0 = max(bar + 12, start_y - pad_y)
-        by1 = min(height - bar - 12, start_y + total_height + pad_y)
+        bx0, by0, bx1, by1 = _centered_plate_box(cx, content_w, width, height, bar, start_y, total_height, 38, 22)
         plate = Image.new("RGBA", (width, height), (0, 0, 0, 0))
         pd = ImageDraw.Draw(plate)
         pd.rectangle([bx0, by0, bx1, by1], fill=(246, 242, 234, 218), outline=(34, 34, 38, 215), width=2)
@@ -899,7 +937,7 @@ def render_video_text_overlay(
         for idx, line in enumerate(lines):
             _draw_tracked_text(td, cx, start_y + idx * line_step, line, font, (24, 24, 28, 255), tracking)
         if has_subtitle:
-            _draw_tracked_text(td, cx, start_y + block_height + sub_gap, upper_sub, sub_font, (132, 54, 42, 245), 3)
+            _draw_tracked_text(td, cx, start_y + block_height + sub_gap, upper_sub, sub_font, (132, 54, 42, 245), sub_tracking)
 
     else:
         band_pad = 18

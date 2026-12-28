@@ -281,7 +281,7 @@ class FfmpegTrailerRenderer:
             style_seed=style_seed,
         )
         path = tmp_dir / "card_0.png"
-        img.convert("RGB").save(path, format="PNG")
+        img.convert("RGB").save(path, format="PNG", compress_level=1)
         return [path]
 
     def _generate_video_overlays(
@@ -325,7 +325,7 @@ class FfmpegTrailerRenderer:
                 style_seed=style_seed,
             )
             path = tmp_dir / f"overlay_{clip_idx}.png"
-            img.save(path, format="PNG")
+            img.save(path, format="PNG", compress_level=1)
             paths[clip_idx] = path
         return paths
 
@@ -348,17 +348,8 @@ class FfmpegTrailerRenderer:
         next_idx = 0
 
         cards_after_clip: dict[int, int] = {}
-        if len(card_paths) == len(selected_clips):
-            for idx in range(len(card_paths)):
-                cards_after_clip[idx] = idx
-        elif len(card_paths) == 2 and len(selected_clips) >= 3:
-            cards_after_clip[0] = 0
-            cards_after_clip[len(selected_clips) - 1] = 1
-        elif len(card_paths) == 1:
+        if card_paths and selected_clips:
             cards_after_clip[len(selected_clips) - 1] = 0
-        else:
-            for card_idx in range(len(card_paths)):
-                cards_after_clip[min(card_idx, len(selected_clips) - 1)] = card_idx
 
         uses_zoompan = command.title_animation in {
             TitleAnimation.FADE_ZOOM,
@@ -448,7 +439,6 @@ class FfmpegTrailerRenderer:
                     filter_parts.append(f"[{seg.input_index}:v]{vf}[vb{idx}]")
                     filter_parts.append(
                         f"[{seg.overlay_input_index}:v]format=rgba,"
-                        f"scale={self._width}:{self._height},"
                         f"fade=t=in:st=0:d=0.35:alpha=1,"
                         f"fade=t=out:st={fade_out_st:.3f}:d=0.35:alpha=1,"
                         f"setpts=PTS+{ov_start:.3f}/TB[ov{idx}]"

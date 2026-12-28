@@ -76,14 +76,14 @@ export const MovieCard = memo(function MovieCard({
         </div>
 
         {(movie.badge || isSeries(movie)) && (
-          <div className="absolute bottom-2.5 left-2.5 flex flex-wrap items-center gap-1.5 sm:bottom-3 sm:left-3">
+          <div className="absolute bottom-2.5 left-2.5 flex max-w-[calc(100%-1.25rem)] flex-nowrap items-center gap-1.5 sm:bottom-3 sm:left-3 sm:max-w-[calc(100%-1.5rem)]">
             {movie.badge && (
-              <span className="inline-flex h-6 items-center rounded-full border border-amber-300/40 bg-amber-500/85 px-2 text-xs font-semibold text-neutral-950 shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
+              <span className="inline-flex h-6 min-w-0 items-center truncate rounded-full border border-amber-300/40 bg-amber-500/85 px-2 text-xs font-semibold text-neutral-950 shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
                 {movie.badge}
               </span>
             )}
             {isSeries(movie) && (
-              <span className="inline-flex h-6 items-center gap-1.5 rounded-full border border-white/25 bg-primary/85 px-2 text-xs font-semibold text-primary-foreground shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
+              <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border border-white/25 bg-primary/85 px-2 text-xs font-semibold text-primary-foreground shadow-sm backdrop-blur-md sm:h-7 sm:px-2.5">
                 <Tv className="size-3.5" />
                 Series · {formatSeasonsCount(movie.seasons.length)}
               </span>

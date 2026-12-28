@@ -5,6 +5,7 @@ import { Separator } from '@/components/ui/separator'
 import { formatSeasonsCount, formatYearRange, isSeries } from '../lib/seriesFormat'
 import type { Movie } from '../model/types'
 import { LikesBadge } from './LikesBadge'
+import { MovieMetadataBadges } from './MovieMetadataBadges'
 import { ReviewsList } from './ReviewsList'
 import { SeasonsBrowser } from './SeasonsBrowser'
 import { TrailerPlayer } from './TrailerPlayer'
@@ -53,30 +54,12 @@ export function MovieDetailView({ movie, locale, seed }: MovieDetailViewProps) {
                   <Calendar className="size-4" />
                   {formatYearRange(movie)}
                 </span>
-                {movie.runtimeMinutes > 0 && (
-                  <>
-                    <span className="text-muted-foreground/50">·</span>
-                    <span className="text-sm font-medium tabular-nums text-muted-foreground">
-                      {movie.runtimeMinutes} min
-                    </span>
-                  </>
-                )}
-                {movie.ageRating && (
-                  <>
-                    <span className="text-muted-foreground/50">·</span>
-                    <Badge variant="outline" className="font-mono font-semibold">
-                      {movie.ageRating}
-                    </Badge>
-                  </>
-                )}
-                {movie.badge && (
-                  <Badge
-                    variant="outline"
-                    className="border-amber-500/40 bg-amber-500/15 font-semibold text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
-                  >
-                    {movie.badge}
-                  </Badge>
-                )}
+                <MovieMetadataBadges
+                  runtimeMinutes={movie.runtimeMinutes}
+                  ageRating={movie.ageRating}
+                  badge={movie.badge}
+                  showSeparators
+                />
                 {isSeries(movie) && (
                   <>
                     <span className="text-muted-foreground/50">·</span>

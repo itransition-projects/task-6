@@ -4,6 +4,7 @@ from media_service.domain import (
     MediaCatalogSnapshot,
     MediaClip,
     TitleAnimation,
+    TrailerLayoutStyle,
     TransitionType,
 )
 from media_service.presentation.generated import media_service_pb2 as pb
@@ -85,10 +86,18 @@ def test_map_poster_command_defaults_color_correction_when_unset() -> None:
 
 def test_map_trailer_command_maps_enums_and_color_correction() -> None:
     request = pb.RenderTrailerRequest(
-        movie=pb.MovieMetadata(cache_key="en-US:42:2", title="Night", year=2026),
-        duration_seconds=8.0,
+        movie=pb.MovieMetadata(
+            cache_key="en-US:42:2",
+            title="Night",
+            year=2026,
+            director_credit="A FILM BY JANE DOE",
+            age_rating="PG-13",
+            badge="Top 10",
+        ),
+        duration_seconds=13.0,
         title_animation=pb.TITLE_ANIMATION_GLITCH,
         transition_type=pb.TRANSITION_TYPE_WIPE_LEFT,
+        layout_style=pb.TRAILER_LAYOUT_STYLE_VIDEO_OVERLAYS,
         audio_track_id="t1",
         audio_track_key="audio/t1.mp3",
         clips=[
@@ -108,6 +117,10 @@ def test_map_trailer_command_maps_enums_and_color_correction() -> None:
 
     command = map_trailer_command(request)
 
+    assert command.movie.director_credit == "A FILM BY JANE DOE"
+    assert command.movie.age_rating == "PG-13"
+    assert command.movie.badge == "Top 10"
     assert command.title_animation == TitleAnimation.GLITCH
     assert command.transition_type == TransitionType.WIPE_LEFT
+    assert command.layout_style == TrailerLayoutStyle.VIDEO_OVERLAYS
     assert command.clips[0].color_correction.contrast == 1.2

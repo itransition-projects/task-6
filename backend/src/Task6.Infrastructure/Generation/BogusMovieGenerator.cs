@@ -30,6 +30,8 @@ public sealed class BogusMovieGenerator(
     {
         var dataset = localeProvider.GetDataset(query.Locale);
         var locale = dataset.Code;
+        var nameGenerator = new Name(dataset.BogusLocale);
+        var companyGenerator = new Company(dataset.BogusLocale);
         var startIndex = (long)(query.Page - 1) * query.PageSize + 1;
         var movies = new List<Movie>(query.PageSize);
 
@@ -45,6 +47,8 @@ public sealed class BogusMovieGenerator(
                 movieIndex,
                 likes,
                 query.ReviewsPerMovie,
+                nameGenerator,
+                companyGenerator,
                 cancellationToken);
             movies.Add(movie);
         }
@@ -64,6 +68,8 @@ public sealed class BogusMovieGenerator(
             request.Index,
             likes: 0,
             averageReviews: 0,
+            new Name(dataset.BogusLocale),
+            new Company(dataset.BogusLocale),
             cancellationToken);
     }
 
@@ -74,21 +80,23 @@ public sealed class BogusMovieGenerator(
         long movieIndex,
         int likes,
         double averageReviews,
+        Name nameGenerator,
+        Company companyGenerator,
         CancellationToken cancellationToken)
     {
         var coreRng = DeterministicRandom.Create(seed, locale, movieIndex, "core");
-        var names = CreateNameGenerator(dataset.BogusLocale, coreRng.NextInt());
+        nameGenerator.Random = new Randomizer(coreRng.NextInt());
 
         var title = titleGenerator.Generate(locale, coreRng);
         var actorCount = coreRng.NextInt(2, 5);
         var actors = new List<string>(actorCount);
         for (var i = 0; i < actorCount; i++)
-            actors.Add(names.FullName());
+            actors.Add(nameGenerator.FullName());
 
         var year = coreRng.NextInt(1975, 2027);
         var genres = PickGenres(dataset.Genres, coreRng);
         var reviews = averageReviews > 0
-            ? GenerateReviews(dataset, seed, locale, movieIndex, averageReviews, title, actors, year, genres)
+            ? GenerateReviews(dataset, seed, locale, movieIndex, averageReviews, title, actors, year, genres, nameGenerator, companyGenerator)
             : [];
 
         IReadOnlyList<MediaClipItem> clipPool = [];
@@ -122,7 +130,7 @@ public sealed class BogusMovieGenerator(
             cancellationToken);
 
         var (runtimeMinutes, ageRating, badge, director, directorCredit, synopsis) =
-            GenerateMetadata(dataset, seed, locale, movieIndex, title, actors, year, genres);
+            GenerateMetadata(dataset, seed, locale, movieIndex, title, actors, year, genres, nameGenerator);
 
         return new Movie(
             movieIndex,
@@ -157,7 +165,8 @@ public sealed class BogusMovieGenerator(
         string title,
         IReadOnlyList<string> actors,
         int year,
-        IReadOnlyList<Genre> genres)
+        IReadOnlyList<Genre> genres,
+        Name nameGenerator)
     {
         var metaRng = DeterministicRandom.Create(seed, locale, movieIndex, "metadata");
         var runtimeMinutes = metaRng.NextInt(82, 179);
@@ -168,7 +177,8 @@ public sealed class BogusMovieGenerator(
             ? metaRng.Pick(dataset.Badges)
             : null;
 
-        var director = CreateNameGenerator(dataset.BogusLocale, metaRng.NextInt()).FullName();
+        nameGenerator.Random = new Randomizer(metaRng.NextInt());
+        var director = nameGenerator.FullName();
         var prevMovie = titleGenerator.Generate(locale, metaRng);
         var directorCredit = dataset.DirectorCredits is { Count: > 0 }
             ? metaRng.Pick(dataset.DirectorCredits)
@@ -275,7 +285,9 @@ public sealed class BogusMovieGenerator(
         string title,
         IReadOnlyList<string> actors,
         int year,
-        IReadOnlyList<Genre> genres)
+        IReadOnlyList<Genre> genres,
+        Name nameGenerator,
+        Company companyGenerator)
     {
         var countRng = DeterministicRandom.Create(seed, locale, movieIndex, "reviews-count");
         var reviewCount = countRng.NextCount(averageReviews);
@@ -289,13 +301,11 @@ public sealed class BogusMovieGenerator(
         for (var r = 0; r < reviewCount; r++)
         {
             var reviewRng = DeterministicRandom.Create(seed, locale, movieIndex, $"review-{r}");
-            var names = CreateNameGenerator(dataset.BogusLocale, reviewRng.NextInt());
+            nameGenerator.Random = new Randomizer(reviewRng.NextInt());
+            var author = nameGenerator.FullName();
 
-            var author = names.FullName();
-            var company = new Company(dataset.BogusLocale)
-            {
-                Random = new Randomizer(reviewRng.NextInt())
-            }.CompanyName();
+            companyGenerator.Random = new Randomizer(reviewRng.NextInt());
+            var company = companyGenerator.CompanyName();
             var rating = reviewRng.NextInt(1, 6);
 
             var pool = rating switch
@@ -421,10 +431,4 @@ public sealed class BogusMovieGenerator(
         usedClipIds.Add(remaining.Id);
         return remaining;
     }
-
-    private static Name CreateNameGenerator(string bogusLocale, int seed) =>
-        new(bogusLocale)
-        {
-            Random = new Randomizer(seed)
-        };
 }
