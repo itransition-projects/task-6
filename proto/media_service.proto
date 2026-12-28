@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package task6.media.v1;
+
+option csharp_namespace = "Task6.Contracts.Media.V1";
+
+service MediaService {
+  rpc Health (HealthRequest) returns (HealthResponse);
+  rpc GetCatalog (GetCatalogRequest) returns (GetCatalogResponse);
+  rpc RenderPoster (RenderPosterRequest) returns (RenderPosterResponse);
+  rpc RenderTrailer (RenderTrailerRequest) returns (stream MediaChunk);
+}
+
+enum TitleAnimation {
+  TITLE_ANIMATION_UNSPECIFIED = 0;
+  TITLE_ANIMATION_FADE_ZOOM = 1;
+  TITLE_ANIMATION_SLIDE_UP = 2;
+  TITLE_ANIMATION_GLITCH = 3;
+  TITLE_ANIMATION_KINETIC_SPLIT = 4;
+  TITLE_ANIMATION_TYPEWRITER = 5;
+}
+
+enum TransitionType {
+  TRANSITION_TYPE_UNSPECIFIED = 0;
+  TRANSITION_TYPE_FADE = 1;
+  TRANSITION_TYPE_DISSOLVE = 2;
+  TRANSITION_TYPE_WIPE_LEFT = 3;
+  TRANSITION_TYPE_WIPE_RIGHT = 4;
+  TRANSITION_TYPE_CIRCLE_OPEN = 5;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string status = 1;
+  int32 clip_count = 2;
+  int32 audio_track_count = 3;
+}
+
+message GetCatalogRequest {}
+
+message MediaClipInfo {
+  string id = 1;
+  string key = 2;
+  string theme = 3;
+  repeated string genres = 4;
+  double duration_seconds = 5;
+  int32 width = 6;
+  int32 height = 7;
+}
+
+message MediaAudioTrackInfo {
+  string id = 1;
+  string key = 2;
+  string mood = 3;
+  string title = 4;
+  repeated string genres = 5;
+  double duration_seconds = 6;
+}
+
+message GetCatalogResponse {
+  int32 version = 1;
+  repeated MediaClipInfo clips = 2;
+  repeated MediaAudioTrackInfo audio_tracks = 3;
+}
+
+message ColorCorrection {
+  double brightness = 1;
+  double contrast = 2;
+  double saturation = 3;
+}
+
+message TrailerClipSpec {
+  string clip_id = 1;
+  string clip_key = 2;
+  double start_offset_seconds = 3;
+  double duration_seconds = 4;
+  double playback_speed = 5;
+  double zoom = 6;
+  ColorCorrection color_correction = 7;
+}
+
+message MovieMetadata {
+  string cache_key = 1;
+  string locale = 2;
+  string seed = 3;
+  int64 index = 4;
+  string title = 5;
+  int32 year = 6;
+  repeated string genres = 7;
+  string tagline = 8;
+  string featured_actor = 9;
+}
+
+message RenderPosterRequest {
+  MovieMetadata movie = 1;
+  TrailerClipSpec primary_clip = 2;
+}
+
+message RenderPosterResponse {
+  bytes data = 1;
+  string content_type = 2;
+}
+
+message RenderTrailerRequest {
+  MovieMetadata movie = 1;
+  double duration_seconds = 2;
+  TitleAnimation title_animation = 3;
+  TransitionType transition_type = 4;
+  string audio_track_id = 5;
+  string audio_track_key = 6;
+  repeated TrailerClipSpec clips = 7;
+}
+
+message MediaChunk {
+  bytes data = 1;
+  string content_type = 2;
+}

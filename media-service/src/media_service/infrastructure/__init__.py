@@ -1,0 +1,1 @@
+"""Infrastructure adapters for S3 storage, caching, catalog loading, and rendering."""

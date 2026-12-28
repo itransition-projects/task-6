@@ -1,0 +1,13 @@
+media-fetcher/
+**/bin/
+**/obj/
+**/.venv/
+**/cache/
+.git/
+**/.vs/
+**/.idea/
+**/.vscode/
+backend/tests/
+*.user
+*.suo
+*.md
