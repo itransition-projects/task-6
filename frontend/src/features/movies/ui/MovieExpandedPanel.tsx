@@ -61,11 +61,6 @@ export function MovieExpandedPanel({
               Series · {formatSeasonsCount(movie.seasons.length)}
             </Badge>
           )}
-          {activeTrailer.durationSeconds > 0 && (
-            <Badge variant="outline" className="tabular-nums">
-              {activeTrailer.durationSeconds.toFixed(1)}s trailer
-            </Badge>
-          )}
         </div>
 
         <div className="flex flex-col gap-1.5">

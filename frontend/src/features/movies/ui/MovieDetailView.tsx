@@ -1,4 +1,4 @@
-import { Calendar, Clock, Film, Tv, Users } from 'lucide-react'
+import { Calendar, Film, Tv, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
@@ -70,15 +70,6 @@ export function MovieDetailView({ movie, locale, seed }: MovieDetailViewProps) {
                       <Tv className="size-3.5" />
                       Series · {formatSeasonsCount(movie.seasons.length)}
                     </Badge>
-                  </>
-                )}
-                {activeTrailer.durationSeconds > 0 && (
-                  <>
-                    <span className="text-muted-foreground/50">·</span>
-                    <span className="inline-flex items-center gap-1.5 text-sm font-medium tabular-nums text-muted-foreground">
-                      <Clock className="size-4" />
-                      {activeTrailer.durationSeconds.toFixed(1)}s trailer
-                    </span>
                   </>
                 )}
               </div>
