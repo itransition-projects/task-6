@@ -65,7 +65,7 @@ export function ExportZipButton({
               variant="outline"
               disabled={disabled || movies.length === 0}
               onClick={handleClick}
-              className="w-full bg-card/80 sm:w-auto"
+              className="w-full cursor-pointer bg-card/80 sm:w-auto"
             />
           }
         >
